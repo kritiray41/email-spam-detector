@@ -30,3 +30,34 @@ This application utilizes a **Hybrid ML Pipeline** to balance deep semantic unde
 ```bash
 git clone [https://github.com/kritiray41/email-spam-detector.git](https://github.com/kritiray41/email-spam-detector.git)
 cd email-spam-detector
+```
+
+**2. Create and activate a virtual environment**
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+**3. Install dependencies**
+```bash
+pip install -r requirements.txt
+```
+
+**4. Download Offline Model Artifacts (for the hybrid DistilBERT + XGBoost pipeline)**
+Because the `distilbert-base-uncased` safetensors exceed GitHub's standard file limits, those weights are not included in this repository.
+
+- Extract your trained model zip file.
+- Place the contents (`config.json`, `model.safetensors`, `tokenizer.json`, `xgboost_spam.json`, etc.) directly into `models/offline_hybrid_model/`.
+
+**5. Run the Application**
+```bash
+streamlit run app.py
+```
+
+**6. Run Tests**
+```bash
+DATABASE_URL="sqlite:///:memory:" python -m pytest -v
+```
+
+## 👤 Author
+**Kriti Ray**
