@@ -1,36 +1,40 @@
-import os
-import torch
-import xgboost as xgb
-from transformers import AutoTokenizer, AutoModel
+import joblib
+from scipy.sparse import hstack
 from src.preprocess import clean_text
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_PATH = os.path.join(BASE_DIR, "models", "offline_hybrid_model")
+best_model = joblib.load("models/spam_model.pkl")
+lr_model = joblib.load("models/logistic_model.pkl")
+word_tfidf = joblib.load("models/word_tfidf_vectorizer.pkl")
+char_tfidf = joblib.load("models/char_tfidf_vectorizer.pkl")
 
-# Load Offline Models
-tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
-model = AutoModel.from_pretrained(MODEL_PATH)
-xgb_clf = xgb.XGBClassifier()
-xgb_clf.load_model(os.path.join(MODEL_PATH, "xgboost_spam.json"))
 
-def predict_spam(email_text: str) -> dict:
-    if not email_text.strip():
-        return {"label": "Normal", "confidence": 0.0}
+def predict_spam(text: str) -> dict:
+    cleaned = clean_text(text)
+    vec = hstack([word_tfidf.transform([cleaned]), char_tfidf.transform([cleaned])])
 
-    # 1. Preprocess
-    masked_text = clean_text(email_text)
+    pred = int(best_model.predict(vec)[0])
+    probs = lr_model.predict_proba(vec)[0]
+    spam_prob = float(probs[1])
+    ham_prob = float(probs[0])
 
-    # 2. Extract Embeddings
-    inputs = tokenizer(masked_text, return_tensors="pt", truncation=True, max_length=512)
-    with torch.no_grad():
-        embedding = model(**inputs).last_hidden_state[:, 0, :].numpy()
-
-    # 3. XGBoost Prediction
-    prediction = int(xgb_clf.predict(embedding)[0])
-    confidence = float(xgb_clf.predict_proba(embedding)[0][prediction])
-
-    label_map = {0: "Normal", 1: "Spam"}
     return {
-        "label": label_map[prediction],
-        "confidence": round(confidence * 100, 2)
+        "label": "SPAM" if pred == 1 else "HAM",
+        "confidence": round(spam_prob if pred == 1 else ham_prob, 4),
+        "spam_probability": round(spam_prob, 4),
+        "ham_probability": round(ham_prob, 4),
+        "cleaned_text": cleaned,
     }
+
+
+if __name__ == "__main__":
+    print("\nEnter your email. Type END on a separate line when finished.\n")
+    lines = []
+    while True:
+        line = input()
+        if line.strip() == "END":
+            break
+        lines.append(line)
+
+    result = predict_spam("\n".join(lines))
+    print(f"\nResult: {result['label']} (confidence: {result['confidence'] * 100:.2f}%)")
+    print(f"Cleaned text: {result['cleaned_text']}")
