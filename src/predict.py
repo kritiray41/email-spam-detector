@@ -12,10 +12,10 @@ def predict_spam(text: str) -> dict:
     cleaned = clean_text(text)
     vec = hstack([word_tfidf.transform([cleaned]), char_tfidf.transform([cleaned])])
 
-    pred = int(best_model.predict(vec)[0])
     probs = lr_model.predict_proba(vec)[0]
     spam_prob = float(probs[1])
     ham_prob = float(probs[0])
+    pred = 1 if spam_prob >= 0.5 else 0
 
     return {
         "label": "SPAM" if pred == 1 else "HAM",
